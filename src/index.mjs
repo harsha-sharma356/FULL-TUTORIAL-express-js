@@ -1,6 +1,5 @@
 import express from 'express';
-import React from 'react';
-import { query, validationResult, body } from 'express-validator';
+import { query, validationResult, body, matchedData } from 'express-validator';
 
 const app = express();
 
@@ -61,8 +60,11 @@ body("displayName").notEmpty()],
 (request, response) => {
     const result = validationResult(request);
     console.log(result);
-    console.log(request.body);
-    const newUser = { id: mockUsers[mockUsers.length-1].id + 1, ...request.body }
+    if (result.notEmpty()){
+        return response.status(400).send({ errors: result.array()})
+    }
+    const data = matchedData(request);
+    const newUser = { id: mockUsers[mockUsers.length-1].id + 1, ...data }
     mockUsers.push(newUser)
     return response.status(201).send(newUser);
 })
