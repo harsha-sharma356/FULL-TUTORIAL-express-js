@@ -3,6 +3,8 @@ import { query, validationResult, body, matchedData, checkSchema, check  } from 
 import { createUserValidationSchema } from '../utils/validationSchemas.mjs'
 import { mockUsers } from "../utils/constants.mjs";
 import session from "express-session";
+import { user } from "../mongoose/schemas/user.mjs"
+import { hashPassword } from "../utils/helpers.mjs";
 
 const router = Router();
 
@@ -32,17 +34,24 @@ router.get('/api/users', query("filter").isString().notEmpty().isLength({ min: 3
     else response.send(mockUsers.filter((user)=>user[filter].includes(value)))
 });
 
-router.post('/api/users', checkSchema(createUserValidationSchema),
-(request, response) => {
-    const result = validationResult(request);
-    console.log(result);
-    if (!result.isEmpty()){
-        return response.status(400).send({ errors: result.array()})
-    }
+router.post('/api/users',
+  checkSchema(createUserValidationSchema),
+async (request, response) => {
+    const result = validationResult(request)
+    if (!result.isEmpty()) return response.status(400).send({ error: result.array() })
+
     const data = matchedData(request);
-    const newUser = { id: mockUsers[mockUsers.length-1].id + 1, ...data }
-    mockUsers.push(newUser)
-    return response.status(201).send(newUser);
+    console.log(`Data: ${data}`)
+    data.password = hashPassword(data.password);
+    console.log(`Data after hashing: ${data}`)
+    const newUser = new user(data);
+    try {
+      console.log("saving user into database")
+      const savedUser = await newUser.save();
+      return response.status(201).send(savedUser);
+    } catch (err){
+      return response.sendStatus(400);
+    }
 })
 
 router.get('/api/users/:id', resolveUserIndexById, (request, response) => {
